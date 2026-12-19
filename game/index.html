@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunda Strait Courier — 12 rings, 5 volcanic islands, 3 routes</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; background: #0b1220;
+    overflow: hidden; font-family: "Segoe UI", system-ui, sans-serif;
+  }
+  #wrap {
+    position: fixed; inset: 0; display: flex;
+    align-items: center; justify-content: center;
+    background: radial-gradient(120% 120% at 50% 40%, #16263f 0%, #070d18 70%);
+  }
+  canvas {
+    display: block; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh);
+    box-shadow: 0 18px 70px rgba(0,0,0,.65); background: #10233f;
+    cursor: crosshair; touch-action: none;
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="1280" height="720"></canvas></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
