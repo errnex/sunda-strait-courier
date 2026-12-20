@@ -209,22 +209,68 @@ function drawMinimap(ctx, state) {
     ctx.lineTo(mapX + mapS, mapY + mapS * i / 4);
     ctx.stroke();
   }
-  // Islands as green blobs with volcano marks and names.
-  for (const island of ISLANDS) {
+  // Islands with seeded irregular coastlines, a shallow-water contour
+  // ring, volcano marks and every island named.
+  const coast = (island, scaleF) => {
     const [ix, iy] = worldToMap(island.x, island.y);
-    const ir = island.radius / 15000 * mapS;
+    const ir = island.radius / 15000 * mapS * scaleF;
+    ctx.beginPath();
+    for (let i = 0; i <= 36; i++) {
+      const a = i / 36 * Math.PI * 2;
+      const wobble = 0.82
+        + 0.13 * Math.sin(a * 3 + island.seed)
+        + 0.09 * Math.sin(a * 5 - island.seed * 1.7)
+        + 0.05 * Math.sin(a * 9 + island.seed * 0.6);
+      const px = ix + Math.cos(a) * ir * wobble;
+      const py = iy + Math.sin(a) * ir * wobble * 0.92;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    return [ix, iy, ir];
+  };
+  for (const island of ISLANDS) {
+    ctx.strokeStyle = 'rgba(110,200,230,0.35)';
+    ctx.lineWidth = 1;
+    coast(island, 1.22);
+    ctx.stroke();
+    const [ix, iy, ir] = coast(island, 1);
     const grad = ctx.createRadialGradient(ix, iy, 1, ix, iy, ir);
-    grad.addColorStop(0, island.volcano ? '#8a6a52' : '#4d8a52');
-    grad.addColorStop(0.7, 'rgba(60,122,74,0.75)');
-    grad.addColorStop(1, 'rgba(60,122,74,0.25)');
+    grad.addColorStop(0, island.volcano ? '#9a7454' : '#55a05c');
+    grad.addColorStop(0.62, 'rgba(62,130,78,0.92)');
+    grad.addColorStop(0.88, 'rgba(196,178,116,0.9)');
+    grad.addColorStop(1, 'rgba(196,178,116,0.55)');
     ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.arc(ix, iy, ir, 0, Math.PI * 2); ctx.fill();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(230,240,210,0.5)';
+    ctx.stroke();
     if (island.volcano) {
       ctx.fillStyle = '#ff7a2f';
-      ctx.beginPath(); ctx.arc(ix, iy, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ix, iy, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd9a0';
+      ctx.beginPath(); ctx.arc(ix, iy, 1.6, 0, Math.PI * 2); ctx.fill();
     }
   }
-  text(ctx, 'RAKATA', ...worldToMap(0, 2600).map((v, i) => i ? v + 20 : v), 10, '#cfe8d8', 'center', 800);
+  for (const [label, wx, wy] of [
+    ['RAKATA', 0, 2600], ['SERTUNG', -4200, 6200], ['PANAITAN', 5200, 6000],
+    ['SEBESI', -3400, -1500], ['LEGUNDI', 4200, -1200],
+  ]) {
+    const [lx, ly] = worldToMap(wx, wy);
+    text(ctx, label, lx, ly + 21, 8.5, 'rgba(207,232,216,0.92)', 'center', 800);
+  }
+  // Fishing fleet as pale dots, lighthouse as a gold star.
+  ctx.fillStyle = 'rgba(220,240,250,0.75)';
+  for (const boat of state.world.boats) {
+    const [bx, by] = worldToMap(boat.x, boat.y);
+    if (bx < mapX + 2 || bx > mapX + mapS - 2 || by < mapY + 2 || by > mapY + mapS - 2) continue;
+    ctx.beginPath(); ctx.arc(bx, by, 1.3, 0, Math.PI * 2); ctx.fill();
+  }
+  const [lhx, lhy] = worldToMap(-1838, 762);
+  ctx.fillStyle = GOLD;
+  ctx.beginPath();
+  ctx.moveTo(lhx, lhy - 5); ctx.lineTo(lhx + 1.8, lhy - 1.8); ctx.lineTo(lhx + 5, lhy);
+  ctx.lineTo(lhx + 1.8, lhy + 1.8); ctx.lineTo(lhx, lhy + 5); ctx.lineTo(lhx - 1.8, lhy + 1.8);
+  ctx.lineTo(lhx - 5, lhy); ctx.lineTo(lhx - 1.8, lhy - 1.8);
+  ctx.closePath(); ctx.fill();
   // Ring course line and dots.
   ctx.strokeStyle = 'rgba(110,220,255,0.4)';
   ctx.lineWidth = 1.4;
