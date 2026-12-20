@@ -467,6 +467,7 @@ function frame(now) {
     if (state.mode === 'won') drawEnd(ctx, true);
     if (state.mode === 'lost') drawEnd(ctx, false);
   }
+  window.__shotReady = true;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
