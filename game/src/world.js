@@ -224,7 +224,7 @@ export function buildWorld(seed, route) {
     [1750, 420], [-2350, 1250], [1250, 1150],
   ];
   for (const [vx, vy] of villageSpots) {
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 58; i++) {
       const x = vx + (rng() - 0.5) * 560;
       const y = vy + (rng() - 0.5) * 460;
       const z = terrainHeight(x, y);
@@ -240,7 +240,7 @@ export function buildWorld(seed, route) {
   // Fishing boats drifting in the strait, each with a wake.
   const boats = [];
   let guard = 0;
-  while (boats.length < 26 && guard++ < 800) {
+  while (boats.length < 44 && guard++ < 800) {
     const x = (rng() - 0.5) * 13000;
     const y = -4200 + rng() * 11500;
     if (terrainHeight(x, y) > -4) continue;
@@ -256,24 +256,24 @@ export function buildWorld(seed, route) {
 
   // Cloud banks at cruising altitude, plus a high thin layer.
   const clouds = [];
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 58; i++) {
     clouds.push({
       x: (rng() - 0.5) * 16000,
       y: -5000 + rng() * 14000,
       z: 1080 + rng() * 720,
       radius: 230 + rng() * 430,
-      puffs: 5 + Math.floor(rng() * 5),
+      puffs: 8 + Math.floor(rng() * 6),
       seed: Math.floor(rng() * 100000),
       drift: 2 + rng() * 4,
     });
   }
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 24; i++) {
     clouds.push({
       x: (rng() - 0.5) * 20000,
       y: -6000 + rng() * 17000,
       z: 2100 + rng() * 700,
       radius: 700 + rng() * 900,
-      puffs: 4 + Math.floor(rng() * 4),
+      puffs: 6 + Math.floor(rng() * 5),
       seed: Math.floor(rng() * 100000),
       drift: 5 + rng() * 5,
     });
@@ -281,7 +281,7 @@ export function buildWorld(seed, route) {
 
   // Bird flocks: V formations wheeling over the coast.
   const flocks = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 10; i++) {
     const island = ISLANDS[i % ISLANDS.length];
     flocks.push({
       cx: island.x + (rng() - 0.5) * island.radius * 1.5,
@@ -290,7 +290,7 @@ export function buildWorld(seed, route) {
       radius: 260 + rng() * 420,
       speed: 0.05 + rng() * 0.05,
       phase: rng() * Math.PI * 2,
-      birds: 7 + Math.floor(rng() * 8),
+      birds: 9 + Math.floor(rng() * 9),
       dir: rng() < 0.5 ? 1 : -1,
     });
   }
@@ -323,7 +323,7 @@ export function buildWorld(seed, route) {
   // Palm / pine trees on the low slopes, drawn as dark cones up close.
   const trees = [];
   for (const island of ISLANDS) {
-    const spots = scatterOnIsland(rng, island, 130, 8, island.peak * 0.62);
+    const spots = scatterOnIsland(rng, island, 230, 8, island.peak * 0.62);
     for (const s of spots) {
       trees.push({ x: s.x, y: s.y, z: s.z, size: 13 + rng() * 15, hue: rng() });
     }
