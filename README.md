@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-flight-game-20261219-1200/errnex/sunda-strait-courier/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261219-1200/errnex/sunda-strait-courier/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
-Fly a mail plane over a volcanic archipelago at golden hour: thread 12 glowing rings between 5 named islands, collect mail pods, dodge storm cells and bird flocks, then land on the lit runway — 3 routes, chase and cockpit views, a 9-instrument HUD and synthesized engine audio, all in dependency-free canvas 2D.
+Fly a mail plane over a volcanic archipelago at golden hour: thread 12 glowing rings between 5 named islands (2 smoking volcanoes), collect mail pods, dodge storm cells and 10 bird flocks, then land on the lit runway — 3 routes (dawn, golden hour, storm night), chase and cockpit views, volumetric clouds, crater smoke plumes, wingtip contrails, 44 fishing boats with wakes, terraced fields and village lights below, a 9-instrument HUD with a named-island minimap, and synthesized engine audio, all in dependency-free canvas 2D.
 
 ## Run it
 
