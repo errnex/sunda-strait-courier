@@ -124,6 +124,7 @@ function drawSky(ctx, state, cam) {
 
   drawSun(ctx, state, cam, horizon);
   drawFarRidges(ctx, state, cam, horizon);
+  drawSkyDetail(ctx, state, cam, horizon);
 
   // Ocean base under the horizon; the mesh paints detail over it.
   const ocean = ctx.createLinearGradient(0, horizon, 0, H);
@@ -132,6 +133,59 @@ function drawSky(ctx, state, cam) {
   ocean.addColorStop(1, shade(hexRgb(pal.oceanNear), 0.72) && pal.oceanNear);
   ctx.fillStyle = ocean;
   ctx.fillRect(0, horizon, W, H - horizon);
+}
+
+
+/** Cirrus streaks, horizon haze bands and a distant cloud bank so the
+ *  sky is layered depth, not a flat gradient with ellipse clouds. */
+function drawSkyDetail(ctx, state, cam, horizon) {
+  const pal = state.route.palette;
+  const drift = (state.t * 3.2) % 1600;
+  // High cirrus: long thin lit streaks, parallax-slow.
+  for (let i = 0; i < 26; i++) {
+    const cx = ((hash2(i, 401) * 1900 - drift * (0.25 + hash2(i, 403) * 0.4)) % 1900 + 1900) % 1900 - 310;
+    const cy = 18 + hash2(i, 405) * horizon * 0.52;
+    const len = 130 + hash2(i, 407) * 340;
+    const thick = 3 + hash2(i, 409) * 9;
+    const a = (pal.night ? 0.05 : 0.16) * (0.4 + hash2(i, 411) * 0.6);
+    const g = ctx.createLinearGradient(cx - len, cy, cx + len, cy);
+    const tint = pal.night ? '190,210,240' : '255,214,170';
+    g.addColorStop(0, `rgba(${tint},0)`);
+    g.addColorStop(0.5, `rgba(${tint},${a})`);
+    g.addColorStop(1, `rgba(${tint},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, len, thick, -0.035, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Distant stratocumulus bank hugging the horizon: overlapping soft
+  // puffs in fog colour, denser toward the sun side.
+  const sunSide = Math.sign(angleDelta(cam.heading, state.route.sunAzimuth)) || 1;
+  for (let i = 0; i < 34; i++) {
+    const fx = hash2(i, 421);
+    const cx = fx * (W + 360) - 180 - (state.t * 1.4 % 90);
+    const cy = horizon - 14 - hash2(i, 423) * 74;
+    const r = 46 + hash2(i, 425) * 118;
+    const warm = clamp(0.5 + sunSide * (fx - 0.5), 0, 1);
+    const base = pal.night ? [26, 44, 68] : mixRgb(hexRgb(pal.cloudShade), hexRgb(pal.cloudLit), warm * 0.75);
+    const g = ctx.createRadialGradient(cx, cy - r * 0.22, r * 0.1, cx, cy, r);
+    g.addColorStop(0, rgbCss(base, pal.night ? 0.42 : 0.46));
+    g.addColorStop(0.72, rgbCss(base, 0.28));
+    g.addColorStop(1, rgbCss(base, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 1.5, r * 0.52, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Haze bands: two translucent strata that seat terrain into the sky.
+  for (const [off, alpha] of [[-6, 0.20], [26, 0.13]]) {
+    const g = ctx.createLinearGradient(0, horizon + off - 30, 0, horizon + off + 46);
+    g.addColorStop(0, rgbCss(pal.fog, 0));
+    g.addColorStop(0.55, rgbCss(pal.fog, alpha));
+    g.addColorStop(1, rgbCss(pal.fog, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, horizon + off - 30, W, 76);
+  }
 }
 
 function drawSun(ctx, state, cam, horizon) {
@@ -221,16 +275,33 @@ function landColour(h, slope, x, y, pal, t) {
   if (h < 3) c = [216, 188, 128];                                   // wet sand
   else if (h < 26) c = [196, 172, 106];                             // dry shore
   else if (h < 300) {
-    // Terraced fields: alternating green bands with a checker of plots.
+    // Terraced fields: contour bands, small paddy plots, canopy noise
+    // at two scales so slopes read textured, not checkerboard.
     const band = Math.floor(h / 26) % 2;
-    const plot = hash2(Math.floor(x / 340), Math.floor(y / 340));
-    c = band ? [96, 152, 80] : [104, 158, 84];
-    if (plot > 0.82) c = [146, 164, 92];                            // ripe paddy
-    if (plot < 0.1) c = [76, 136, 86];                             // deep green
-  } else if (h < 460) c = [52, 110, 62];                            // forest
-  else if (h < 560) c = [74, 104, 66];                              // high scrub
-  else if (h < 660) c = [122, 106, 92];                             // rock
-  else c = [92, 76, 70];                                            // ash cone
+    const plot = hash2(Math.floor(x / 230), Math.floor(y / 230));
+    const canopy = hash2(Math.floor(x / 85), Math.floor(y / 85));
+    const grain = hash2(Math.floor(x / 34), Math.floor(y / 34));
+    c = band ? [92, 148, 78] : [104, 160, 84];
+    if (plot > 0.8) c = [150, 168, 92];                             // ripe paddy
+    if (plot < 0.12) c = [72, 132, 84];                             // deep green
+    if (plot > 0.55 && plot <= 0.66) c = [118, 158, 96];            // young rice
+    if ((h % 26) / 26 < 0.14) c = shade(c, 0.82);                   // terrace lip
+    c = shade(c, 0.9 + canopy * 0.18 + grain * 0.07);
+  } else if (h < 460) {
+    const canopy = hash2(Math.floor(x / 70), Math.floor(y / 70));
+    const grain = hash2(Math.floor(x / 28), Math.floor(y / 28));
+    c = shade([48, 106, 60], 0.82 + canopy * 0.34 + grain * 0.1);   // forest canopy
+    if (canopy > 0.86) c = [86, 132, 70];                           // sunlit crowns
+  } else if (h < 560) {
+    const scrub = hash2(Math.floor(x / 60), Math.floor(y / 60));
+    c = shade([76, 106, 66], 0.86 + scrub * 0.26);
+  } else if (h < 660) {
+    const streak = hash2(Math.floor(x / 46), Math.floor(y / 150));
+    c = shade([124, 108, 94], 0.8 + streak * 0.38);                 // rock strata
+  } else {
+    const ash = hash2(Math.floor(x / 52), Math.floor(y / 52));
+    c = shade([94, 78, 72], 0.84 + ash * 0.3);                      // ash cone
+  }
   if (slope > 0.55) c = mixRgb(c, [128, 110, 96], clamp((slope - 0.55) * 1.1, 0, 0.75));
   // Lava glow in and around the craters of the two volcanoes.
   for (const island of ISLANDS) {
@@ -254,8 +325,8 @@ function drawTerrain(ctx, state, cam) {
   const pal = state.route.palette;
   const { fx, fy, rx, ry } = headingVectors(cam.heading);
   const rows = [];
-  for (let f = 80; f < VIEW.far; f *= 1.09) rows.push(f);
-  const cols = 73;
+  for (let f = 80; f < VIEW.far; f *= 1.062) rows.push(f);
+  const cols = 97;
   const verts = rows.map((f) => {
     const row = [];
     for (let i = 0; i < cols; i++) {
@@ -304,6 +375,11 @@ function drawTerrain(ctx, state, cam) {
           const foam = 0.5 + 0.5 * Math.sin(state.t * 1.6 + (cxw + cyw) * 0.012);
           colour = mixRgb(colour, [240, 248, 250], (1 + hAvg / 2.6) * (0.22 + foam * 0.3));
         }
+        // Swell bands + wave-crest sparkle break the ocean grid.
+        const swell = 0.5 + 0.5 * Math.sin((cxw * 0.7 + cyw) * 0.006 + state.t * 0.7);
+        colour = shade(colour, 0.94 + swell * 0.1);
+        const crest = hash2(Math.floor(cxw / 95), Math.floor(cyw / 95) + Math.floor(state.t * 1.5));
+        if (crest > 0.8 && dist > 420) colour = mixRgb(colour, [225, 242, 248], (crest - 0.8) * 1.5);
         colour = shade(colour, 1, pal.warmth * 0.3);
       } else {
         const cxw = (a.x + c.x) / 2, cyw = (a.y + c.y) / 2;
@@ -312,7 +388,8 @@ function drawTerrain(ctx, state, cam) {
         // Sun-facing slopes brighten, lee slopes fall into shade.
         const facing = clamp(((b.h - a.h) * Math.sin(sunDir)
           + (d.h - a.h) * Math.cos(sunDir)) / 150, -0.2, 0.2);
-        colour = shade(colour, 1 + facing, 0);
+        const tex = hash2(Math.floor(cxw / 130), Math.floor(cyw / 130));
+        colour = shade(colour, (1 + facing) * (0.95 + tex * 0.1), 0);
       }
       colour = mixRgb(colour, pal.fog, fogT);
       ctx.fillStyle = rgbCss(colour);
@@ -503,6 +580,10 @@ function drawHouses(ctx, state, cam) {
       continue;
     }
     const w = size * 1.5, h = size;
+    ctx.fillStyle = 'rgba(14,26,22,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(p.x + w * 0.24, p.y, w * 0.66, h * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
     const wallTones = [[238, 226, 200], [226, 205, 176], [210, 224, 222], [236, 210, 196]];
     const wall = wallTones[Math.floor(house.hue * wallTones.length) % wallTones.length];
     ctx.fillStyle = rgbCss(shade(wall, pal.ambient, pal.warmth));
@@ -530,13 +611,21 @@ function drawTrees(ctx, state, cam) {
     if (!onScreen(p, 40)) continue;
     const size = tree.size * p.scale;
     if (size < 2) continue;
-    const green = tree.hue > 0.5 ? [34, 92, 48] : [46, 112, 56];
-    ctx.fillStyle = rgbCss(shade(green, pal.ambient, pal.warmth * 0.6));
+    const green = tree.hue > 0.5 ? [32, 90, 46] : [44, 112, 54];
+    // Ground shadow, trunk, then a three-lobe canopy with a lit crown.
+    ctx.fillStyle = 'rgba(12,28,20,0.28)';
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y - size * 1.7);
-    ctx.lineTo(p.x - size * 0.55, p.y);
-    ctx.lineTo(p.x + size * 0.55, p.y);
-    ctx.closePath(); ctx.fill();
+    ctx.ellipse(p.x + size * 0.3, p.y, size * 0.62, size * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgbCss(shade([92, 66, 44], pal.ambient, pal.warmth * 0.5));
+    ctx.lineWidth = Math.max(1, size * 0.14);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - size * 0.72); ctx.stroke();
+    for (const [ox, oy, rr, f] of [[-0.34, -0.86, 0.52, 0.82], [0.34, -0.9, 0.5, 0.92], [0, -1.28, 0.62, 1.12]]) {
+      ctx.fillStyle = rgbCss(shade(green, pal.ambient * f, pal.warmth * 0.6));
+      ctx.beginPath();
+      ctx.arc(p.x + ox * size, p.y + oy * size, rr * size, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 
@@ -911,6 +1000,48 @@ function drawStorms(ctx, state, cam) {
   }
 }
 
+
+/** Crater smoke columns drifting downwind, lit warm on the sun side,
+ *  with a pulsing lava glow at each volcano summit. */
+function drawVolcanoSmoke(ctx, state, cam) {
+  const pal = state.route.palette;
+  for (const island of ISLANDS) {
+    if (!island.volcano) continue;
+    const base = project(cam, island.x, island.y, island.peak * 0.96);
+    if (!onScreen(base, 500) || base.dist > 14000) continue;
+    // Lava glow sprite in the crater.
+    const pulse = 0.8 + 0.2 * Math.sin(state.t * 2.4 + island.seed);
+    const lr = Math.max(3, 90 * base.scale) * pulse;
+    const lg = ctx.createRadialGradient(base.x, base.y, 0, base.x, base.y, lr * 2.6);
+    lg.addColorStop(0, 'rgba(255,120,40,0.85)');
+    lg.addColorStop(0.4, 'rgba(255,70,20,0.35)');
+    lg.addColorStop(1, 'rgba(255,60,10,0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.arc(base.x, base.y, lr * 2.6, 0, Math.PI * 2); ctx.fill();
+    // Smoke: puffs rise, expand and shear with the wind.
+    for (let i = 0; i < 30; i++) {
+      const life = ((state.t * 0.045 + i / 30 + island.seed * 0.01) % 1);
+      const wx = island.x + life * life * 1500 + Math.sin(life * 9 + island.seed) * 90;
+      const wy = island.y - life * 620;
+      const wz = island.peak * 0.96 + life * 1150;
+      const p = project(cam, wx, wy, wz);
+      if (!onScreen(p, 300)) continue;
+      const r = (46 + life * 330) * p.scale;
+      if (r < 2.5) continue;
+      const a = (pal.night ? 0.16 : 0.3) * Math.sin(Math.min(1, life * 1.15) * Math.PI);
+      const body = pal.night ? [70, 88, 112] : mixRgb(hexRgb(pal.cloudShade), hexRgb(pal.cloudLit), 0.35 + life * 0.3);
+      const g = ctx.createRadialGradient(p.x - r * 0.25, p.y - r * 0.3, r * 0.1, p.x, p.y, r);
+      g.addColorStop(0, rgbCss(mixRgb(body, [255, 255, 255], 0.25), a));
+      g.addColorStop(0.65, rgbCss(body, a * 0.7));
+      g.addColorStop(1, rgbCss(body, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, r * 1.25, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawClouds(ctx, state, cam) {
   const pal = state.route.palette;
   const lit = hexRgb(pal.cloudLit);
@@ -932,22 +1063,37 @@ function drawClouds(ctx, state, cam) {
         r: w * (0.24 + rng() * 0.3),
       });
     }
-    // Shaded bellies first, then sunlit tops offset toward the sun.
+    // Volumetric puffs: soft radial gradients in three layers —
+    // shaded belly, body, sunlit crown — plus a warm rim where the
+    // low sun catches the underside at dawn and golden hour.
     const sunSide = Math.sign(angleDelta(cam.heading, state.route.sunAzimuth)) || 1;
-    for (const puff of puffs) {
-      const c = mixRgb(shadeC, [200, 222, 255], flash * 0.6);
-      ctx.fillStyle = rgbCss(c, alpha * 0.88);
+    const puffGrad = (cx, cy, r, c, a) => {
+      const g = ctx.createRadialGradient(cx, cy - r * 0.18, r * 0.08, cx, cy, r);
+      g.addColorStop(0, rgbCss(c, a));
+      g.addColorStop(0.62, rgbCss(c, a * 0.72));
+      g.addColorStop(1, rgbCss(c, 0));
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(p.x + puff.ox, p.y + puff.oy, puff.r, puff.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, r * 1.28, r * 0.66, 0, 0, Math.PI * 2);
       ctx.fill();
+    };
+    for (const puff of puffs) {
+      puffGrad(p.x + puff.ox, p.y + puff.oy + puff.r * 0.16, puff.r,
+        mixRgb(shadeC, [200, 222, 255], flash * 0.6), alpha * 0.8);
     }
     for (const puff of puffs) {
-      const c = mixRgb(lit, [255, 255, 255], flash * 0.5);
-      ctx.fillStyle = rgbCss(c, alpha * 0.92);
-      ctx.beginPath();
-      ctx.ellipse(p.x + puff.ox - sunSide * puff.r * 0.16, p.y + puff.oy - puff.r * 0.3,
-        puff.r * 0.82, puff.r * 0.42, 0, 0, Math.PI * 2);
-      ctx.fill();
+      puffGrad(p.x + puff.ox - sunSide * puff.r * 0.1, p.y + puff.oy - puff.r * 0.12,
+        puff.r * 0.88, mixRgb(shadeC, lit, 0.55), alpha * 0.78);
+    }
+    for (const puff of puffs) {
+      puffGrad(p.x + puff.ox - sunSide * puff.r * 0.2, p.y + puff.oy - puff.r * 0.34,
+        puff.r * 0.72, mixRgb(lit, [255, 255, 255], flash * 0.5), alpha * 0.82);
+    }
+    if (!pal.night) {
+      for (const puff of puffs) {
+        puffGrad(p.x + puff.ox + sunSide * puff.r * 0.3, p.y + puff.oy + puff.r * 0.3,
+          puff.r * 0.55, hexRgb(pal.sun), alpha * 0.34);
+      }
     }
   }
 }
@@ -1782,6 +1928,46 @@ function drawRain(ctx, state) {
   }
 }
 
+
+/** Wingtip contrails curling behind the chase plane plus faint speed
+ *  streaks at the frame edges — cinematic motion in a still frame. */
+function drawContrails(ctx, state, cx, cy, scale) {
+  const bank = clamp(state.plane.roll, -1, 1);
+  for (const side of [-1, 1]) {
+    const tipX = cx + side * 292 * scale;
+    const tipY = cy + 26 * scale - side * bank * 120 * scale;
+    for (let i = 0; i < 22; i++) {
+      const f = i / 22;
+      const x = tipX - side * f * f * 150 + Math.sin(state.t * 3 + f * 7 + side) * 9 * f;
+      const y = tipY + f * 235 + f * f * 90;
+      const r = (5 + f * 42) * scale;
+      const a = 0.52 * (1 - f) * clamp(state.plane.speed / 70, 0.4, 1);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(240,246,252,${a})`);
+      g.addColorStop(1, 'rgba(240,246,252,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Speed streaks rushing past the frame edges.
+  const rush = clamp((state.plane.speed - 52) / 60, 0, 1);
+  if (rush > 0.05) {
+    ctx.strokeStyle = `rgba(235,244,252,${0.16 * rush})`;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const edge = hash2(i, 601) < 0.5 ? 0 : 1;
+      const y = hash2(i, 603) * H;
+      const len = 40 + hash2(i, 605) * 110;
+      const x = edge ? W - hash2(i, 607) * 190 : hash2(i, 607) * 190;
+      ctx.lineWidth = 1 + hash2(i, 609) * 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (edge ? len : -len), y + (y - CY) * 0.08);
+      ctx.stroke();
+    }
+  }
+}
+
 /** Draw the whole world for one frame (HUD and menus live elsewhere). */
 export function renderScene(ctx, state) {
   const cam = makeCamera(state.plane, state.view);
@@ -1802,6 +1988,7 @@ export function renderScene(ctx, state) {
   drawBoats(ctx, state, cam);
   drawLighthouse(ctx, state, cam);
   drawPlaneShadow(ctx, state, cam);
+  drawVolcanoSmoke(ctx, state, cam);
   drawClouds(ctx, state, cam);
   drawPods(ctx, state, cam);
   drawRings(ctx, state, cam);
@@ -1813,6 +2000,7 @@ export function renderScene(ctx, state) {
     // On the title screen the plane poses right of the menu.
     const planeX = state.mode === 'title' ? 1010 : CX;
     const planeScale = state.mode === 'title' ? 0.92 : 1.02;
+    drawContrails(ctx, state, planeX, 452 - pitchOffset, planeScale);
     drawAircraft(ctx, state, planeX, 452 - pitchOffset, planeScale);
   } else {
     drawCockpit(ctx, state);
@@ -1831,4 +2019,18 @@ export function renderScene(ctx, state) {
   vig.addColorStop(1, 'rgba(4,8,16,0.34)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, W, H);
+  // Split-tone cinematic grade: warm highlights, teal shadows, and a
+  // whisper of film grain so flat areas never band.
+  const grade = ctx.createLinearGradient(0, 0, 0, H);
+  const night = state.route.palette.night;
+  grade.addColorStop(0, night ? 'rgba(30,60,110,0.10)' : 'rgba(255,138,54,0.07)');
+  grade.addColorStop(0.52, 'rgba(0,0,0,0)');
+  grade.addColorStop(1, night ? 'rgba(2,10,26,0.16)' : 'rgba(0,58,82,0.10)');
+  ctx.fillStyle = grade;
+  ctx.fillRect(0, 0, W, H);
+  const grainSeed = Math.floor(state.t * 12);
+  ctx.fillStyle = 'rgba(255,255,255,0.028)';
+  for (let i = 0; i < 420; i++) {
+    ctx.fillRect(hash2(i, grainSeed + 701) * W, hash2(i, grainSeed + 703) * H, 1.4, 1.4);
+  }
 }
